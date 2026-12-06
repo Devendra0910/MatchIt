@@ -472,8 +472,8 @@ button {
 
 .card {
   position: relative;
-  width: min(84cqw, 36cqh);
-  max-width: 340px;
+  width: min(96.6cqw, 41.4cqh);
+  max-width: 391px;
   aspect-ratio: 1;
   border-radius: 50%;
   background: #ffffff;

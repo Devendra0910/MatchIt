@@ -140,7 +140,7 @@ function mulberry32(seed) {
   };
 }
 
-const ICON_HALF_PCT = 11;
+const ICON_HALF_PCT = 12.65;
 const MAX_RADIUS_PCT = 44;
 const MARGIN_PCT = 1.5;
 const ATTEMPTS_PER_SCALE = 60;
