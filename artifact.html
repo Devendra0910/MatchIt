@@ -1,0 +1,820 @@
+<title>MatchIt</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+<style>
+:root {
+  --cream-bg: #f8f1e3;
+  --ink: #26331c;
+  --sage: #d7e6c4;
+  --sage-text: #5c7a4a;
+  --gold: #f2b93a;
+  --gold-dark: #d9941e;
+  --muted: #9b9488;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  background: #0b1f14;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+/* Every screen lives inside this single phone-shaped box (390x844
+   reference ratio, clamped to the window) so on a wide/tall desktop
+   window the game reads as one centered phone screen instead of
+   stretching edge to edge. On an actual phone this just fills it. */
+.app {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(100vw, 100dvw, calc(100vh * 390 / 844), calc(100dvh * 390 / 844));
+  height: min(100vh, 100dvh, calc(100vw * 844 / 390), calc(100dvw * 844 / 390));
+  overflow: hidden;
+  background: var(--cream-bg);
+  color: var(--ink);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+  container-type: size;
+  container-name: app;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ---------- Home ---------- */
+
+#home-screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: clamp(20px, 5cqh, 40px) 24px 24px;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(30px);
+  opacity: 0.55;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.blob--sage {
+  width: 180px;
+  height: 180px;
+  top: -60px;
+  left: -60px;
+  background: #cfe0ba;
+}
+
+.blob--peach {
+  width: 200px;
+  height: 200px;
+  bottom: -70px;
+  right: -70px;
+  background: #ecceaa;
+}
+
+.home-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  gap: 18px;
+}
+
+.title-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.mascot {
+  width: clamp(140px, 42cqh, 220px);
+  height: auto;
+  margin-bottom: 4px;
+}
+
+.mascot .tile-face {
+  fill: #f3e6c7;
+  stroke: #3b2a16;
+  stroke-width: 5;
+}
+
+.mascot .tile-eye {
+  fill: #2b2416;
+}
+
+.mascot .tile-eye-glint {
+  fill: #ffffff;
+}
+
+.mascot .tile-wink,
+.mascot .tile-smile {
+  fill: none;
+  stroke: #2b2416;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.mascot .tile-mouth {
+  fill: #2b2416;
+}
+
+.mascot .tile-tongue {
+  fill: #e8899a;
+}
+
+.mascot .tile-star {
+  fill: var(--gold);
+  stroke: var(--gold-dark);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.mascot .sparkle path {
+  fill: var(--gold);
+}
+
+h1 {
+  margin: 0 0 6px;
+  font-size: clamp(20px, 4.5cqh, 28px);
+}
+
+.wordmark {
+  margin: 0;
+  font-size: clamp(32px, 8cqh, 46px);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.wordmark-match {
+  color: var(--ink);
+}
+
+.wordmark-it {
+  position: relative;
+  color: var(--gold-dark);
+}
+
+.wordmark-underline {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: -4px;
+  height: 6px;
+  border-radius: 4px;
+  background: var(--gold);
+  font-style: normal;
+}
+
+.tagline {
+  margin: 2px 0 0;
+  text-align: center;
+  color: var(--sage-text);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.stats-card {
+  background: #ffffff;
+  color: var(--ink);
+  border-radius: 18px;
+  padding: 16px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  width: 100%;
+  max-width: 300px;
+  box-shadow: 0 6px 18px rgba(59, 42, 22, 0.08);
+}
+
+.stat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stat-icon {
+  font-size: 24px;
+}
+
+.stat-divider {
+  width: 1px;
+  align-self: stretch;
+  background: #e6ddc9;
+}
+
+.stat-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.stat-value {
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.actions-row {
+  width: 100%;
+  display: flex;
+  gap: 10px;
+}
+
+.actions-row .btn {
+  flex: 1;
+}
+
+.reset-link {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px;
+  margin-top: 2px;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.btn {
+  padding: 14px;
+  border-radius: 999px;
+  border: none;
+  font-weight: 800;
+  font-size: 16px;
+}
+
+.btn--primary {
+  background: linear-gradient(180deg, var(--gold) 0%, var(--gold-dark) 100%);
+  color: #3a2300;
+  box-shadow: 0 4px 0 #b9750f;
+}
+
+.btn--play {
+  width: 100%;
+  background: linear-gradient(180deg, var(--gold) 0%, var(--gold-dark) 100%);
+  color: #3a2300;
+  box-shadow: 0 5px 0 #b9750f;
+  font-size: 20px;
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn-sparkle {
+  color: #fff3cf;
+  font-size: 14px;
+}
+
+.btn--sage {
+  background: var(--sage);
+  color: #2e4a1f;
+  border: 1px solid #c3dba8;
+}
+
+.btn--cream {
+  background: #fbf6ea;
+  color: var(--ink);
+  border: 1px solid #e6ddc9;
+}
+
+.btn--ghost {
+  background: rgba(0, 0, 0, 0.06);
+  color: var(--ink);
+}
+
+.btn--outline {
+  background: white;
+  color: #142018;
+  border: 1px solid #d8d8d8;
+}
+
+.btn--round {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+}
+
+/* ---------- Upgrades ---------- */
+
+#upgrades-screen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 16px 20px 24px;
+  overflow-y: auto;
+}
+
+.upgrades-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.upgrades-header h1 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.upgrades-coins {
+  font-weight: 800;
+  font-size: 15px;
+  background: rgba(0, 0, 0, 0.06);
+  padding: 6px 12px;
+  border-radius: 999px;
+}
+
+.upgrade-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.upgrade-row {
+  background: white;
+  color: #142018;
+  border-radius: 16px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.upgrade-title {
+  font-weight: 800;
+  font-size: 15px;
+}
+
+.upgrade-value {
+  font-size: 13px;
+  color: #6b7a70;
+  margin-top: 2px;
+}
+
+.upgrade-buy {
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 10px 14px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.upgrade-buy:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ---------- Time Trial ---------- */
+
+#timetrial-screen {
+  display: flex;
+  flex-direction: column;
+  background: #000000;
+  height: 100%;
+  overflow: hidden;
+}
+
+.hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  font-weight: 800;
+  font-size: 14px;
+  color: white;
+  flex-shrink: 0;
+}
+
+.hud .player {
+  color: #7adfa0;
+}
+
+.hud .round {
+  font-size: 12px;
+  opacity: 0.85;
+  font-weight: 700;
+  color: white;
+}
+
+.hud .timer {
+  font-size: 18px;
+  opacity: 1;
+  color: white;
+  font-variant-numeric: tabular-nums;
+  transition: color 0.15s ease;
+}
+
+.hud .timer.timer--warn {
+  color: #e8503f;
+  animation: timer-pulse 0.6s ease-in-out infinite;
+}
+
+.hud-quit-btn {
+  background: rgba(255, 255, 255, 0.12);
+  color: white;
+  font-size: 15px;
+}
+
+@keyframes timer-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+
+.play-area {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 4px;
+  padding: 4px 16px 10px;
+  overflow-y: auto;
+}
+
+.label {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.card {
+  position: relative;
+  width: min(84cqw, 36cqh);
+  max-width: 340px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+  flex-shrink: 0;
+}
+
+.symbol {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: none;
+  background: none;
+  padding: 0;
+  transform-origin: center;
+}
+
+.symbol img {
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.3));
+}
+
+button.symbol {
+  cursor: pointer;
+}
+
+button.symbol:active img {
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.3)) brightness(0.85);
+}
+
+.symbol--correct {
+  box-shadow: 0 0 0 4px #3fd17a;
+  border-radius: 50%;
+  z-index: 999 !important;
+}
+
+.symbol--missed {
+  box-shadow: 0 0 0 4px #e8503f;
+  border-radius: 50%;
+  z-index: 999 !important;
+}
+
+/* ---------- Tutorial overlay ---------- */
+
+#tutorial-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 20, 15, 0.97);
+  color: white;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 32px 28px;
+  text-align: center;
+  z-index: 50;
+}
+
+#tutorial-overlay p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* ---------- Results ---------- */
+
+#results-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 24px;
+}
+
+.results-card {
+  background: white;
+  color: #142018;
+  border-radius: 20px;
+  padding: 28px;
+  width: 100%;
+  max-width: 340px;
+  text-align: center;
+}
+
+.results-card h2 {
+  margin: 0 0 8px;
+}
+
+.score-big {
+  font-size: 40px;
+  font-weight: 900;
+  margin: 8px 0;
+}
+
+.result-coins {
+  color: #c6811e;
+  font-weight: 800;
+  font-size: 14px;
+  margin: 0 0 4px;
+}
+
+#result-best {
+  color: #8a6a00;
+  font-weight: 800;
+  font-size: 13px;
+}
+
+.result-stats {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #ece3d2;
+}
+
+.result-stat-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #9b9488;
+  font-weight: 700;
+}
+
+.result-stat-value {
+  font-size: 18px;
+  font-weight: 800;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.result-stat-bonus {
+  font-size: 12px;
+  font-weight: 700;
+  color: #c6811e;
+  margin-top: 1px;
+  min-height: 15px;
+}
+
+.result-stat-divider {
+  width: 1px;
+  align-self: stretch;
+  background: #ece3d2;
+}
+
+.results-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.results-actions .btn {
+  flex: 1;
+}
+</style>
+
+<div class="app">
+    <section id="home-screen">
+      <div class="blob blob--sage" aria-hidden="true"></div>
+      <div class="blob blob--peach" aria-hidden="true"></div>
+
+      <div class="home-content">
+        <div class="title-block">
+          <svg class="mascot" viewBox="0 0 240 150" aria-hidden="true">
+            <g class="sparkle" transform="translate(38,22) scale(0.8)">
+              <path d="M0,-10 2.9,-3.1 9.5,-3.1 4.1,1.2 6.2,7.9 0,3.8 -6.2,7.9 -4.1,1.2 -9.5,-3.1 -2.9,-3.1Z" />
+            </g>
+            <g class="sparkle" transform="translate(120,10) scale(1.05)">
+              <path d="M0,-10 2.9,-3.1 9.5,-3.1 4.1,1.2 6.2,7.9 0,3.8 -6.2,7.9 -4.1,1.2 -9.5,-3.1 -2.9,-3.1Z" />
+            </g>
+            <g class="sparkle" transform="translate(202,24) scale(0.8)">
+              <path d="M0,-10 2.9,-3.1 9.5,-3.1 4.1,1.2 6.2,7.9 0,3.8 -6.2,7.9 -4.1,1.2 -9.5,-3.1 -2.9,-3.1Z" />
+            </g>
+
+            <g transform="translate(100,95) rotate(-9)">
+              <rect x="-50" y="-55" width="100" height="110" rx="24" class="tile-face" />
+              <path d="M-28,-21 Q-18,-29 -8,-21" class="tile-wink" />
+              <circle cx="19" cy="-16" r="7.5" class="tile-eye" />
+              <circle cx="21.5" cy="-19" r="2.3" class="tile-eye-glint" />
+              <path d="M-23,9 Q0,34 23,9 Q0,21 -23,9 Z" class="tile-mouth" />
+              <ellipse cx="0" cy="19" rx="8" ry="5.5" class="tile-tongue" />
+              <g class="tile-star" transform="translate(0,38) scale(1.9)"><path d="M0,-10 2.9,-3.1 9.5,-3.1 4.1,1.2 6.2,7.9 0,3.8 -6.2,7.9 -4.1,1.2 -9.5,-3.1 -2.9,-3.1Z" /></g>
+            </g>
+
+            <g transform="translate(150,95) rotate(8)">
+              <rect x="-50" y="-55" width="100" height="110" rx="24" class="tile-face" />
+              <circle cx="-18" cy="-16" r="7.5" class="tile-eye" />
+              <circle cx="-15.5" cy="-19" r="2.3" class="tile-eye-glint" />
+              <circle cx="18" cy="-16" r="7.5" class="tile-eye" />
+              <circle cx="20.5" cy="-19" r="2.3" class="tile-eye-glint" />
+              <path d="M-20,15 Q0,30 20,15" class="tile-smile" />
+              <g class="tile-star" transform="translate(0,38) scale(1.9)"><path d="M0,-10 2.9,-3.1 9.5,-3.1 4.1,1.2 6.2,7.9 0,3.8 -6.2,7.9 -4.1,1.2 -9.5,-3.1 -2.9,-3.1Z" /></g>
+            </g>
+          </svg>
+
+          <h1 class="wordmark"><span class="wordmark-match">Match</span><span class="wordmark-it">It<i class="wordmark-underline"></i></span></h1>
+          <p class="tagline">Same same. But faster.</p>
+        </div>
+
+        <div class="stats-card">
+          <div class="stat">
+            <span class="stat-icon">🏆</span>
+            <div>
+              <div class="stat-label">Best Score</div>
+              <div class="stat-value" id="best-score">0</div>
+            </div>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="stat">
+            <span class="stat-icon">🪙</span>
+            <div>
+              <div class="stat-label">Coins</div>
+              <div class="stat-value" id="coins">0</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="home-content">
+        <button class="btn btn--play" id="play-btn">
+          <span class="btn-sparkle">✦</span> Play <span class="btn-sparkle">✦</span>
+        </button>
+        <div class="actions-row">
+          <button class="btn btn--sage" id="upgrades-btn">⬆ Upgrades</button>
+          <button class="btn btn--cream" id="how-to-play-btn">❓ How to Play</button>
+        </div>
+        <button class="reset-link" id="reset-btn">⟲ Reset Progress</button>
+      </div>
+    </section>
+
+    <section id="upgrades-screen" class="hidden">
+      <div class="upgrades-header">
+        <button class="btn btn--round btn--ghost" id="upgrades-back-btn" aria-label="Back">←</button>
+        <h1>Upgrades</h1>
+        <div class="upgrades-coins">🪙 <span id="upgrades-coins">0</span></div>
+      </div>
+
+      <div class="upgrade-list">
+        <div class="upgrade-row">
+          <div class="upgrade-info">
+            <div class="upgrade-title">⏱ Start Time</div>
+            <div class="upgrade-value" id="upgrade-time-value">180s</div>
+          </div>
+          <button class="btn btn--primary upgrade-buy" id="upgrade-time-btn">
+            Buy<br /><span id="upgrade-time-cost">5 coins</span>
+          </button>
+        </div>
+
+        <div class="upgrade-row">
+          <div class="upgrade-info">
+            <div class="upgrade-title">🔍 Card Difficulty</div>
+            <div class="upgrade-value" id="upgrade-symbol-value">8 symbols (Hard)</div>
+          </div>
+          <button class="btn btn--primary upgrade-buy" id="upgrade-symbol-btn">
+            Buy<br /><span id="upgrade-symbol-cost">150 coins</span>
+          </button>
+        </div>
+
+        <div class="upgrade-row">
+          <div class="upgrade-info">
+            <div class="upgrade-title">⚡ Speed Bonus</div>
+            <div class="upgrade-value" id="upgrade-fastest-bonus-value">Factor ×10</div>
+          </div>
+          <button class="btn btn--primary upgrade-buy" id="upgrade-fastest-bonus-btn">
+            Buy<br /><span id="upgrade-fastest-bonus-cost">50 coins</span>
+          </button>
+        </div>
+
+        <div class="upgrade-row">
+          <div class="upgrade-info">
+            <div class="upgrade-title">🐢 Consistency Bonus</div>
+            <div class="upgrade-value" id="upgrade-slowest-bonus-value">Factor ×100</div>
+          </div>
+          <button class="btn btn--primary upgrade-buy" id="upgrade-slowest-bonus-btn">
+            Buy<br /><span id="upgrade-slowest-bonus-cost">10 coins</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section id="timetrial-screen" class="hidden">
+      <div class="hud">
+        <button class="btn btn--round hud-quit-btn" id="quit-btn" aria-label="Quit">✕</button>
+        <div class="player" id="tt-score">Score: 0</div>
+        <div class="round timer" id="tt-timer">3:00</div>
+      </div>
+
+      <div class="play-area">
+        <p class="label">Card A</p>
+        <div class="card" id="tt-card-a"></div>
+
+        <p class="label">Tap the match!</p>
+        <div class="card" id="tt-card-b"></div>
+      </div>
+    </section>
+
+    <section id="results-screen" class="hidden">
+      <div class="results-card">
+        <h2 id="result-title">Time's Up!</h2>
+        <div class="score-big" id="result-score">0</div>
+        <p id="result-coins" class="result-coins"></p>
+        <p id="result-best" class="hidden">🏆 New best score!</p>
+        <p id="result-banner"></p>
+        <div class="result-stats hidden" id="result-stats">
+          <div class="result-stat">
+            <div class="result-stat-label">⚡ Fastest</div>
+            <div class="result-stat-value" id="result-fastest">—</div>
+            <div class="result-stat-bonus" id="result-fastest-bonus"></div>
+          </div>
+          <div class="result-stat-divider"></div>
+          <div class="result-stat">
+            <div class="result-stat-label">🐢 Slowest</div>
+            <div class="result-stat-value" id="result-slowest">—</div>
+            <div class="result-stat-bonus" id="result-slowest-bonus"></div>
+          </div>
+        </div>
+        <div class="results-actions">
+          <button class="btn btn--outline" id="home-btn">Home</button>
+          <button class="btn btn--primary" id="replay-btn">↺ Play Again</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="tutorial-overlay" class="hidden">
+      <h1 style="font-size: 20px; margin: 0;">How to Play</h1>
+      <p>Every round shows two cards. They always share exactly <strong>one</strong> symbol.</p>
+      <p>Find it, then tap that symbol on the bottom card.</p>
+      <p>Tap the wrong one and you'll lose <strong>20 seconds</strong> — the real match stays hidden, so no peeking. Just try again.</p>
+      <p>Solve as many as you can before time runs out — if you clear the deck, a new one shuffles in and you keep going! Every match earns a coin.</p>
+      <p>Spend coins on <strong>Upgrades</strong>: more starting time, or easier cards with fewer symbols.</p>
+      <button class="btn btn--primary" id="tutorial-done-btn" style="margin-top: 10px; width: 100%;">Got it</button>
+    </div>
+  </div>
+
+<script src="game.js"></script>

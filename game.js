@@ -1,0 +1,696 @@
+// MatchIt — a Dobble-style Time Trial matching game.
+// Standalone: no build step, no dependencies.
+
+const PRODUCT_IDS = [
+  "milk", "curd", "ghee", "tomato", "spinach", "carrot", "lemon", "atta",
+  "moong_dal", "salt", "noodles", "biscuits",
+  "tea", "coffee", "bread", "jam", "oil", "chips", "ketchup", "onion", "potato",
+  "banana", "apple", "butter", "paneer", "soap", "detergent", "dishwash",
+  "sponge", "tissue", "toothpaste", "shampoo", "toothbrush",
+  "egg", "mango", "orange", "cucumber", "cabbage", "ginger", "garlic",
+  "turmeric", "chili_powder", "honey", "pickle", "papad", "chocolate",
+  "ice_cream", "juice", "soft_drink", "water_bottle", "hand_wash", "matchbox", "bulb",
+  "elephant", "lion", "giraffe", "zebra", "panda", "penguin", "owl", "fox",
+  "rabbit", "turtle", "octopus", "flamingo", "koala", "hedgehog", "dolphin", "frog",
+  "monkey", "peacock", "sloth", "narwhal", "red_panda", "snow_leopard", "parrot", "kangaroo",
+  "polar_bear", "orca", "camel", "husky", "squirrel", "deer", "hippo", "rhino",
+  "stegosaurus", "chameleon", "raccoon", "platypus", "eagle", "toucan", "crab", "seahorse",
+  "yak", "llama", "meerkat", "lemur", "jellyfish", "otter", "bat", "iguana",
+];
+
+function labelFor(id) {
+  return id.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+// ---------- Dobble deck math (projective-plane geometry) ----------
+
+// GF(4) = {0, 1, α, α+1}. Addition is per-bit XOR (char 2); multiplication
+// needs this explicit table since 4 isn't prime — plain mod-4 arithmetic
+// has zero divisors and is NOT this field.
+const GF4_MUL = [
+  [0, 0, 0, 0],
+  [0, 1, 2, 3],
+  [0, 2, 3, 1],
+  [0, 3, 1, 2],
+];
+const GF4 = { add: (a, b) => a ^ b, mul: (a, b) => GF4_MUL[a][b] };
+
+function primeField(p) {
+  return { add: (a, b) => (a + b) % p, mul: (a, b) => (a * b) % p };
+}
+
+function fieldFor(order) {
+  return order === 4 ? GF4 : primeField(order);
+}
+
+// Requires order to be a prime or prime power this code knows a field for
+// (2, 3, 4, 5, 7 — the ones the game actually uses). Order 6 in particular
+// is impossible for ANY construction: no projective plane of order 6
+// exists at all (Bruck-Ryser-Chowla theorem), so "7 symbols per card" can't
+// be built by any means, not just this one.
+function generateProjectivePlaneDeck(order) {
+  const n = order;
+  const field = fieldFor(n);
+  const verticalInfinity = 0;
+  const slopeInfinity = (m) => 1 + m;
+  const affineStart = n + 1;
+  const pointAt = (x, y) => affineStart + x * n + y;
+
+  const deck = [];
+  deck.push(Array.from({ length: n + 1 }, (_, i) => i));
+
+  for (let m = 0; m < n; m++) {
+    for (let c = 0; c < n; c++) {
+      const line = [slopeInfinity(m)];
+      for (let x = 0; x < n; x++) {
+        const y = field.add(field.mul(m, x), c);
+        line.push(pointAt(x, y));
+      }
+      deck.push(line);
+    }
+  }
+
+  for (let c = 0; c < n; c++) {
+    const line = [verticalInfinity];
+    for (let y = 0; y < n; y++) line.push(pointAt(c, y));
+    deck.push(line);
+  }
+
+  return deck;
+}
+
+function shuffle(items) {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function buildDobbleDeck(symbolIds, order = 7) {
+  const abstractDeck = generateProjectivePlaneDeck(order);
+  const symbolCount = order * order + order + 1;
+  const pool = shuffle(symbolIds).slice(0, symbolCount);
+  const cards = abstractDeck.map((line) => line.map((point) => pool[point]));
+  return shuffle(cards);
+}
+
+function findSharedSymbol(a, b) {
+  const setB = new Set(b);
+  const shared = a.filter((id) => setB.has(id));
+  if (shared.length !== 1) throw new Error(`Expected exactly one shared symbol, found ${shared.length}`);
+  return shared[0];
+}
+
+function createDeck(order) {
+  return buildDobbleDeck(PRODUCT_IDS, order);
+}
+
+function buildRounds(deck) {
+  const rounds = [];
+  const totalRounds = Math.floor(deck.length / 2);
+  for (let i = 0; i < totalRounds; i++) {
+    const cardA = deck[2 * i];
+    const cardB = deck[2 * i + 1];
+    rounds.push({ index: i, cardA, cardB, sharedId: findSharedSymbol(cardA, cardB) });
+  }
+  return rounds;
+}
+
+// ---------- Scatter card layout (no overlap, varied size/rotation) ----------
+
+function hashString(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function mulberry32(seed) {
+  let a = seed;
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const ICON_HALF_PCT = 11;
+const MAX_RADIUS_PCT = 44;
+const MARGIN_PCT = 1.5;
+const ATTEMPTS_PER_SCALE = 60;
+const MIN_SCALE = 0.4;
+const SCALE_STEP = 0.92;
+
+function findSpot(rng, placed, radiusPct) {
+  let best = { leftPct: 50, topPct: 50 };
+  let bestClearance = -Infinity;
+  const maxDist = Math.max(0, MAX_RADIUS_PCT - radiusPct);
+
+  for (let attempt = 0; attempt < ATTEMPTS_PER_SCALE; attempt++) {
+    const angle = rng() * Math.PI * 2;
+    const dist = Math.sqrt(rng()) * maxDist;
+    const leftPct = 50 + dist * Math.cos(angle);
+    const topPct = 50 + dist * Math.sin(angle);
+
+    let clearance = maxDist > 0 ? maxDist - dist + radiusPct : -Infinity;
+    for (const p of placed) {
+      const dx = leftPct - p.leftPct;
+      const dy = topPct - p.topPct;
+      const gap = Math.hypot(dx, dy) - (radiusPct + p.radiusPct) * MARGIN_PCT;
+      clearance = Math.min(clearance, gap);
+    }
+
+    if (clearance > bestClearance) {
+      bestClearance = clearance;
+      best = { leftPct, topPct };
+    }
+    if (clearance > 0) break;
+  }
+
+  return { ...best, clearance: bestClearance };
+}
+
+function layoutCard(ids) {
+  const rng = mulberry32(hashString(ids.join("|")));
+  const placed = [];
+  const slots = [];
+
+  for (const id of ids) {
+    let scale = 0.62 + rng() * 0.68;
+    let spot = findSpot(rng, placed, ICON_HALF_PCT * scale);
+
+    while (spot.clearance <= 0 && scale > MIN_SCALE) {
+      scale *= SCALE_STEP;
+      spot = findSpot(rng, placed, ICON_HALF_PCT * scale);
+    }
+
+    const radiusPct = ICON_HALF_PCT * scale;
+    placed.push({ leftPct: spot.leftPct, topPct: spot.topPct, radiusPct });
+    slots.push({ id, leftPct: spot.leftPct, topPct: spot.topPct, scale, rotateDeg: (rng() - 0.5) * 80 });
+  }
+
+  return slots;
+}
+
+// ---------- Save & Upgrades ----------
+
+const SAVE_KEY = "matchit-spotduel-save-v1";
+const DEFAULT_SAVE = {
+  bestScore: 0,
+  coins: 0,
+  startTimeLevel: 0,
+  symbolTierLevel: 0,
+  fastestBonusLevel: 0,
+  slowestBonusLevel: 0,
+};
+
+const BASE_TIME_SECONDS = 180; // 3 minutes
+
+// Symbols-per-card tiers. The projective-plane deck math only produces a
+// valid "every two cards share exactly one symbol" deck when order =
+// symbols-1 is a prime or prime power — 7 symbols/card (order 6) is
+// skipped because no projective plane of order 6 exists at all (proven
+// impossible, not just a limitation of this code).
+const SYMBOL_TIERS = [8, 6, 5, 4, 3];
+const SYMBOL_TIER_COSTS = [1000, 2000, 4000, 8000]; // cost to go from tier i to tier i+1
+
+// Round-time floor so a near-instant round (or a 0ms edge case) can't send
+// the bonus formulas toward infinity. Below real human reaction speed.
+const BONUS_TIME_FLOOR_SECONDS = 0.3;
+
+// Speed Bonus: fastest round earns round(factor / fastestSeconds) coins.
+// Uncapped, +1 per level (10 -> 11 -> 12 -> ...), costing 50 more coins per
+// level (50 -> 100 -> 150 -> ...), same shape as the Start Time upgrade.
+const FASTEST_BONUS_BASE_FACTOR = 10;
+
+// Consistency Bonus: slowest round earns round(factor / slowestSeconds)
+// coins — a *bigger* reward the closer your worst round stayed to your best.
+// Uncapped, +1 per level (100 -> 101 -> 102 -> ...), costing 10 more coins
+// per level (10 -> 20 -> 30 -> ...), same shape as the Start Time upgrade.
+const SLOWEST_BONUS_BASE_FACTOR = 100;
+
+function loadSave() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    return raw ? { ...DEFAULT_SAVE, ...JSON.parse(raw) } : { ...DEFAULT_SAVE };
+  } catch {
+    return { ...DEFAULT_SAVE };
+  }
+}
+
+function persistSave(data) {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+  } catch {
+    // ignore
+  }
+}
+
+function resetSave() {
+  persistSave({ ...DEFAULT_SAVE });
+}
+
+function recordTimeTrialRun(score, bonusCoins = 0) {
+  const data = loadSave();
+  const isNewBest = score > data.bestScore;
+  if (isNewBest) data.bestScore = score;
+  const coinsEarned = score + bonusCoins;
+  data.coins += coinsEarned;
+  persistSave(data);
+  return { isNewBest, coinsEarned };
+}
+
+function startTimeSeconds(save) {
+  return BASE_TIME_SECONDS + save.startTimeLevel;
+}
+
+// Upgrading from (180 + level) to (181 + level) seconds costs exactly the
+// new second count in coins — 180->181 costs 181, 181->182 costs 182, etc.
+function startTimeUpgradeCost(save) {
+  return startTimeSeconds(save) + 1;
+}
+
+function symbolsPerCard(save) {
+  return SYMBOL_TIERS[save.symbolTierLevel];
+}
+
+function symbolTierUpgradeCost(save) {
+  return SYMBOL_TIER_COSTS[save.symbolTierLevel] ?? null; // null once maxed
+}
+
+function buyStartTimeUpgrade() {
+  const save = loadSave();
+  const cost = startTimeUpgradeCost(save);
+  if (save.coins < cost) return false;
+  save.coins -= cost;
+  save.startTimeLevel += 1;
+  persistSave(save);
+  return true;
+}
+
+function buySymbolTierUpgrade() {
+  const save = loadSave();
+  const cost = symbolTierUpgradeCost(save);
+  if (cost === null || save.coins < cost) return false;
+  save.coins -= cost;
+  save.symbolTierLevel += 1;
+  persistSave(save);
+  return true;
+}
+
+function fastestBonusFactor(save) {
+  return FASTEST_BONUS_BASE_FACTOR + save.fastestBonusLevel;
+}
+
+// Uncapped: level 0->1 costs 50, 1->2 costs 100, 2->3 costs 150, etc.
+function fastestBonusUpgradeCost(save) {
+  return (save.fastestBonusLevel + 1) * 50;
+}
+
+function buyFastestBonusUpgrade() {
+  const save = loadSave();
+  const cost = fastestBonusUpgradeCost(save);
+  if (save.coins < cost) return false;
+  save.coins -= cost;
+  save.fastestBonusLevel += 1;
+  persistSave(save);
+  return true;
+}
+
+function slowestBonusFactor(save) {
+  return SLOWEST_BONUS_BASE_FACTOR + save.slowestBonusLevel;
+}
+
+// Uncapped: level 0->1 costs 10, 1->2 costs 20, 2->3 costs 30, etc.
+function slowestBonusUpgradeCost(save) {
+  return (save.slowestBonusLevel + 1) * 10;
+}
+
+function buySlowestBonusUpgrade() {
+  const save = loadSave();
+  const cost = slowestBonusUpgradeCost(save);
+  if (save.coins < cost) return false;
+  save.coins -= cost;
+  save.slowestBonusLevel += 1;
+  persistSave(save);
+  return true;
+}
+
+function formatCountdown(ms) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${minutes}:${seconds.toString().padStart(2, "0")}`;
+}
+
+// ---------- UI ----------
+
+const homeScreen = document.getElementById("home-screen");
+const timeTrialScreen = document.getElementById("timetrial-screen");
+const resultsScreen = document.getElementById("results-screen");
+const upgradesScreen = document.getElementById("upgrades-screen");
+
+const bestScoreEl = document.getElementById("best-score");
+const coinsEl = document.getElementById("coins");
+const playBtn = document.getElementById("play-btn");
+const upgradesBtn = document.getElementById("upgrades-btn");
+const upgradesBackBtn = document.getElementById("upgrades-back-btn");
+const howToPlayBtn = document.getElementById("how-to-play-btn");
+const resetBtn = document.getElementById("reset-btn");
+const tutorialOverlay = document.getElementById("tutorial-overlay");
+const tutorialDoneBtn = document.getElementById("tutorial-done-btn");
+
+const ttTimerEl = document.getElementById("tt-timer");
+const ttScoreEl = document.getElementById("tt-score");
+const ttCardAEl = document.getElementById("tt-card-a");
+const ttCardBEl = document.getElementById("tt-card-b");
+const quitBtn = document.getElementById("quit-btn");
+
+const resultTitleEl = document.getElementById("result-title");
+const resultScoreEl = document.getElementById("result-score");
+const resultBannerEl = document.getElementById("result-banner");
+const resultBestEl = document.getElementById("result-best");
+const resultCoinsEl = document.getElementById("result-coins");
+const resultStatsEl = document.getElementById("result-stats");
+const resultFastestEl = document.getElementById("result-fastest");
+const resultSlowestEl = document.getElementById("result-slowest");
+const resultFastestBonusEl = document.getElementById("result-fastest-bonus");
+const resultSlowestBonusEl = document.getElementById("result-slowest-bonus");
+const replayBtn = document.getElementById("replay-btn");
+const homeBtn = document.getElementById("home-btn");
+
+const upgradeTimeValueEl = document.getElementById("upgrade-time-value");
+const upgradeTimeCostEl = document.getElementById("upgrade-time-cost");
+const upgradeTimeBtn = document.getElementById("upgrade-time-btn");
+const upgradeSymbolValueEl = document.getElementById("upgrade-symbol-value");
+const upgradeSymbolCostEl = document.getElementById("upgrade-symbol-cost");
+const upgradeSymbolBtn = document.getElementById("upgrade-symbol-btn");
+const upgradeFastestBonusValueEl = document.getElementById("upgrade-fastest-bonus-value");
+const upgradeFastestBonusCostEl = document.getElementById("upgrade-fastest-bonus-cost");
+const upgradeFastestBonusBtn = document.getElementById("upgrade-fastest-bonus-btn");
+const upgradeSlowestBonusValueEl = document.getElementById("upgrade-slowest-bonus-value");
+const upgradeSlowestBonusCostEl = document.getElementById("upgrade-slowest-bonus-cost");
+const upgradeSlowestBonusBtn = document.getElementById("upgrade-slowest-bonus-btn");
+const upgradesCoinsEl = document.getElementById("upgrades-coins");
+
+const SYMBOL_TIER_LABELS = ["Hard", "Medium", "Easy", "Very Easy", "Trivial"];
+
+function showScreen(screen) {
+  for (const el of [homeScreen, timeTrialScreen, resultsScreen, upgradesScreen]) el.classList.add("hidden");
+  screen.classList.remove("hidden");
+}
+
+function refreshHome() {
+  const save = loadSave();
+  bestScoreEl.textContent = save.bestScore;
+  coinsEl.textContent = save.coins;
+}
+
+function refreshUpgrades() {
+  const save = loadSave();
+  upgradesCoinsEl.textContent = save.coins;
+
+  const timeCost = startTimeUpgradeCost(save);
+  upgradeTimeValueEl.textContent = `${startTimeSeconds(save)}s`;
+  upgradeTimeCostEl.textContent = `${timeCost} coins`;
+  upgradeTimeBtn.disabled = save.coins < timeCost;
+
+  const symbolCost = symbolTierUpgradeCost(save);
+  upgradeSymbolValueEl.textContent = `${symbolsPerCard(save)} symbols (${SYMBOL_TIER_LABELS[save.symbolTierLevel]})`;
+  if (symbolCost === null) {
+    upgradeSymbolCostEl.textContent = "MAX";
+    upgradeSymbolBtn.disabled = true;
+  } else {
+    upgradeSymbolCostEl.textContent = `${symbolCost} coins`;
+    upgradeSymbolBtn.disabled = save.coins < symbolCost;
+  }
+
+  const fastestBonusCost = fastestBonusUpgradeCost(save);
+  upgradeFastestBonusValueEl.textContent = `Factor ×${fastestBonusFactor(save)}`;
+  upgradeFastestBonusCostEl.textContent = `${fastestBonusCost} coins`;
+  upgradeFastestBonusBtn.disabled = save.coins < fastestBonusCost;
+
+  const slowestBonusCost = slowestBonusUpgradeCost(save);
+  upgradeSlowestBonusValueEl.textContent = `Factor ×${slowestBonusFactor(save)}`;
+  upgradeSlowestBonusCostEl.textContent = `${slowestBonusCost} coins`;
+  upgradeSlowestBonusBtn.disabled = save.coins < slowestBonusCost;
+}
+
+function renderCard(container, symbolIds, options) {
+  const { interactive, highlightId, highlightKind, onTap } = options;
+  container.innerHTML = "";
+  const slots = layoutCard(symbolIds);
+
+  for (const slot of slots) {
+    const el = document.createElement(interactive ? "button" : "div");
+    el.className = "symbol";
+    if (slot.id === highlightId && highlightKind) el.classList.add(`symbol--${highlightKind}`);
+    const diameterPct = ICON_HALF_PCT * slot.scale * 2;
+    el.style.left = `${slot.leftPct}%`;
+    el.style.top = `${slot.topPct}%`;
+    el.style.width = `${diameterPct}%`;
+    el.style.height = `${diameterPct}%`;
+    el.style.transform = `translate(-50%, -50%) rotate(${slot.rotateDeg}deg)`;
+    el.style.zIndex = String(Math.round(slot.scale * 100));
+
+    const img = document.createElement("img");
+    img.src = `products/${slot.id}.png`;
+    img.alt = labelFor(slot.id);
+    img.draggable = false;
+    img.style.width = "92%";
+    img.style.height = "92%";
+    el.appendChild(img);
+
+    if (interactive) {
+      el.addEventListener("click", () => onTap(slot.id));
+    }
+
+    container.appendChild(el);
+  }
+}
+
+// ---------- Time Trial (how many can you solve before time runs out?) ----------
+
+const LOW_TIME_WARN_MS = 10000;
+
+let ttOrder = 7;
+let ttRounds = [];
+let ttRoundIndex = 0;
+let ttScore = 0;
+let ttAnswered = false;
+let ttEndMs = 0;
+let ttTickIntervalId = null;
+let ttAdvanceTimeoutId = null;
+let ttRetryTimeoutId = null;
+let ttRoundStartMs = 0;
+let ttRoundTimes = [];
+
+function clearTimeTrialTimers() {
+  if (ttTickIntervalId !== null) {
+    window.clearInterval(ttTickIntervalId);
+    ttTickIntervalId = null;
+  }
+  if (ttAdvanceTimeoutId !== null) {
+    window.clearTimeout(ttAdvanceTimeoutId);
+    ttAdvanceTimeoutId = null;
+  }
+  if (ttRetryTimeoutId !== null) {
+    window.clearTimeout(ttRetryTimeoutId);
+    ttRetryTimeoutId = null;
+  }
+}
+
+function endTimeTrial() {
+  clearTimeTrialTimers();
+
+  const save = loadSave();
+  let fastestBonus = 0;
+  let slowestBonus = 0;
+  if (ttRoundTimes.length > 0) {
+    const fastest = Math.min(...ttRoundTimes);
+    const slowest = Math.max(...ttRoundTimes);
+    fastestBonus = Math.round(fastestBonusFactor(save) / Math.max(fastest, BONUS_TIME_FLOOR_SECONDS));
+    slowestBonus = Math.round(slowestBonusFactor(save) / Math.max(slowest, BONUS_TIME_FLOOR_SECONDS));
+    resultFastestEl.textContent = `${fastest.toFixed(1)}s`;
+    resultSlowestEl.textContent = `${slowest.toFixed(1)}s`;
+    resultFastestBonusEl.textContent = fastestBonus > 0 ? `+${fastestBonus} coins` : "";
+    resultSlowestBonusEl.textContent = slowestBonus > 0 ? `+${slowestBonus} coins` : "";
+  }
+  resultStatsEl.classList.toggle("hidden", ttRoundTimes.length === 0);
+
+  const { isNewBest, coinsEarned } = recordTimeTrialRun(ttScore, fastestBonus + slowestBonus);
+  resultTitleEl.textContent = "Time's Up!";
+  resultScoreEl.textContent = String(ttScore);
+  resultBannerEl.textContent = ttScore === 1 ? "1 match solved" : `${ttScore} matches solved`;
+  resultCoinsEl.textContent = `🪙 +${coinsEarned} coins`;
+  resultBestEl.textContent = "🏆 New best score!";
+  resultBestEl.classList.toggle("hidden", !isNewBest);
+
+  showScreen(resultsScreen);
+}
+
+function quitTimeTrial() {
+  clearTimeTrialTimers();
+  recordTimeTrialRun(ttScore);
+  refreshHome();
+  showScreen(homeScreen);
+}
+
+function currentRound() {
+  if (ttRoundIndex >= ttRounds.length) {
+    // Deck exhausted before time ran out — shuffle a fresh one and keep going.
+    ttRounds = buildRounds(createDeck(ttOrder));
+    ttRoundIndex = 0;
+  }
+  return ttRounds[ttRoundIndex];
+}
+
+function beginTimeTrialRound() {
+  if (performance.now() >= ttEndMs) return;
+  const round = currentRound();
+  ttAnswered = false;
+  ttRoundStartMs = performance.now();
+  renderCard(ttCardAEl, round.cardA, { interactive: false, highlightId: null, highlightKind: null });
+  renderCard(ttCardBEl, round.cardB, {
+    interactive: true,
+    highlightId: null,
+    highlightKind: null,
+    onTap: (productId) => handleTimeTrialTap(productId),
+  });
+}
+
+const WRONG_TAP_PENALTY_MS = 20000;
+
+function resolveTimeTrialRound(isCorrect, tappedId) {
+  const round = ttRounds[ttRoundIndex];
+
+  if (!isCorrect) {
+    // Wrong tap: never reveal the real match — only flash the symbol they
+    // tapped — and dock 20 seconds. Let them keep trying the same round.
+    renderCard(ttCardAEl, round.cardA, { interactive: false, highlightId: null, highlightKind: null });
+    renderCard(ttCardBEl, round.cardB, { interactive: false, highlightId: tappedId, highlightKind: "missed" });
+
+    ttEndMs -= WRONG_TAP_PENALTY_MS;
+    const remainingNow = ttEndMs - performance.now();
+    if (remainingNow <= 0) {
+      ttTimerEl.textContent = "0:00";
+      endTimeTrial();
+      return;
+    }
+    ttTimerEl.textContent = formatCountdown(remainingNow);
+    ttTimerEl.classList.toggle("timer--warn", remainingNow <= LOW_TIME_WARN_MS);
+
+    ttRetryTimeoutId = window.setTimeout(() => {
+      if (performance.now() >= ttEndMs) return;
+      ttAnswered = false;
+      renderCard(ttCardAEl, round.cardA, { interactive: false, highlightId: null, highlightKind: null });
+      renderCard(ttCardBEl, round.cardB, {
+        interactive: true,
+        highlightId: null,
+        highlightKind: null,
+        onTap: (productId) => handleTimeTrialTap(productId),
+      });
+    }, 350);
+    return;
+  }
+
+  renderCard(ttCardAEl, round.cardA, { interactive: false, highlightId: round.sharedId, highlightKind: "correct" });
+  renderCard(ttCardBEl, round.cardB, { interactive: false, highlightId: round.sharedId, highlightKind: "correct" });
+
+  ttRoundTimes.push((performance.now() - ttRoundStartMs) / 1000);
+  ttScore += 1;
+  ttScoreEl.textContent = `Score: ${ttScore}`;
+  ttRoundIndex += 1;
+
+  ttAdvanceTimeoutId = window.setTimeout(() => {
+    beginTimeTrialRound();
+  }, 180);
+}
+
+function handleTimeTrialTap(productId) {
+  if (ttAnswered) return;
+  const round = ttRounds[ttRoundIndex];
+  const isCorrect = productId === round.sharedId;
+  if (isCorrect) ttAnswered = true;
+  resolveTimeTrialRound(isCorrect, productId);
+}
+
+function startTimeTrial() {
+  clearTimeTrialTimers();
+  const save = loadSave();
+  ttOrder = symbolsPerCard(save) - 1;
+  const timeLimitMs = startTimeSeconds(save) * 1000;
+  ttRounds = buildRounds(createDeck(ttOrder));
+  ttRoundIndex = 0;
+  ttScore = 0;
+  ttRoundTimes = [];
+  ttScoreEl.textContent = "Score: 0";
+  ttEndMs = performance.now() + timeLimitMs;
+  ttTimerEl.textContent = formatCountdown(timeLimitMs);
+  ttTimerEl.classList.remove("timer--warn");
+
+  ttTickIntervalId = window.setInterval(() => {
+    const remaining = ttEndMs - performance.now();
+    if (remaining <= 0) {
+      ttTimerEl.textContent = "0:00";
+      endTimeTrial();
+      return;
+    }
+    ttTimerEl.textContent = formatCountdown(remaining);
+    ttTimerEl.classList.toggle("timer--warn", remaining <= LOW_TIME_WARN_MS);
+  }, 100);
+
+  showScreen(timeTrialScreen);
+  beginTimeTrialRound();
+}
+
+playBtn.addEventListener("click", startTimeTrial);
+upgradesBtn.addEventListener("click", () => {
+  refreshUpgrades();
+  showScreen(upgradesScreen);
+});
+upgradesBackBtn.addEventListener("click", () => {
+  refreshHome();
+  showScreen(homeScreen);
+});
+upgradeTimeBtn.addEventListener("click", () => {
+  if (buyStartTimeUpgrade()) refreshUpgrades();
+});
+upgradeSymbolBtn.addEventListener("click", () => {
+  if (buySymbolTierUpgrade()) refreshUpgrades();
+});
+upgradeFastestBonusBtn.addEventListener("click", () => {
+  if (buyFastestBonusUpgrade()) refreshUpgrades();
+});
+upgradeSlowestBonusBtn.addEventListener("click", () => {
+  if (buySlowestBonusUpgrade()) refreshUpgrades();
+});
+howToPlayBtn.addEventListener("click", () => tutorialOverlay.classList.remove("hidden"));
+resetBtn.addEventListener("click", () => {
+  resetSave();
+  refreshHome();
+});
+tutorialDoneBtn.addEventListener("click", () => tutorialOverlay.classList.add("hidden"));
+replayBtn.addEventListener("click", startTimeTrial);
+quitBtn.addEventListener("click", quitTimeTrial);
+homeBtn.addEventListener("click", () => {
+  refreshHome();
+  showScreen(homeScreen);
+});
+
+function preloadProductImages() {
+  for (const id of PRODUCT_IDS) {
+    const img = new Image();
+    img.src = `products/${id}.png`;
+  }
+}
+
+refreshHome();
+showScreen(homeScreen);
+preloadProductImages();

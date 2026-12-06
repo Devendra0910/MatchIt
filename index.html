@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MatchIt</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <section id="home-screen">
+      <div class="blob blob--sage" aria-hidden="true"></div>
+      <div class="blob blob--peach" aria-hidden="true"></div>
+
+      <div class="home-content">
+        <div class="title-block">
+          <svg class="mascot" viewBox="0 0 240 150" aria-hidden="true">
+            <g class="sparkle" transform="translate(38,22) scale(0.8)">
+              <path d="M0,-10 2.9,-3.1 9.5,-3.1 4.1,1.2 6.2,7.9 0,3.8 -6.2,7.9 -4.1,1.2 -9.5,-3.1 -2.9,-3.1Z" />
+            </g>
+            <g class="sparkle" transform="translate(120,10) scale(1.05)">
+              <path d="M0,-10 2.9,-3.1 9.5,-3.1 4.1,1.2 6.2,7.9 0,3.8 -6.2,7.9 -4.1,1.2 -9.5,-3.1 -2.9,-3.1Z" />
+            </g>
+            <g class="sparkle" transform="translate(202,24) scale(0.8)">
+              <path d="M0,-10 2.9,-3.1 9.5,-3.1 4.1,1.2 6.2,7.9 0,3.8 -6.2,7.9 -4.1,1.2 -9.5,-3.1 -2.9,-3.1Z" />
+            </g>
+
+            <g transform="translate(100,95) rotate(-9)">
+              <rect x="-50" y="-55" width="100" height="110" rx="24" class="tile-face" />
+              <path d="M-28,-21 Q-18,-29 -8,-21" class="tile-wink" />
+              <circle cx="19" cy="-16" r="7.5" class="tile-eye" />
+              <circle cx="21.5" cy="-19" r="2.3" class="tile-eye-glint" />
+              <path d="M-23,9 Q0,34 23,9 Q0,21 -23,9 Z" class="tile-mouth" />
+              <ellipse cx="0" cy="19" rx="8" ry="5.5" class="tile-tongue" />
+              <g class="tile-star" transform="translate(0,38) scale(1.9)"><path d="M0,-10 2.9,-3.1 9.5,-3.1 4.1,1.2 6.2,7.9 0,3.8 -6.2,7.9 -4.1,1.2 -9.5,-3.1 -2.9,-3.1Z" /></g>
+            </g>
+
+            <g transform="translate(150,95) rotate(8)">
+              <rect x="-50" y="-55" width="100" height="110" rx="24" class="tile-face" />
+              <circle cx="-18" cy="-16" r="7.5" class="tile-eye" />
+              <circle cx="-15.5" cy="-19" r="2.3" class="tile-eye-glint" />
+              <circle cx="18" cy="-16" r="7.5" class="tile-eye" />
+              <circle cx="20.5" cy="-19" r="2.3" class="tile-eye-glint" />
+              <path d="M-20,15 Q0,30 20,15" class="tile-smile" />
+              <g class="tile-star" transform="translate(0,38) scale(1.9)"><path d="M0,-10 2.9,-3.1 9.5,-3.1 4.1,1.2 6.2,7.9 0,3.8 -6.2,7.9 -4.1,1.2 -9.5,-3.1 -2.9,-3.1Z" /></g>
+            </g>
+          </svg>
+
+          <h1 class="wordmark"><span class="wordmark-match">Match</span><span class="wordmark-it">It<i class="wordmark-underline"></i></span></h1>
+          <p class="tagline">Same same. But faster.</p>
+        </div>
+
+        <div class="stats-card">
+          <div class="stat">
+            <span class="stat-icon">🏆</span>
+            <div>
+              <div class="stat-label">Best Score</div>
+              <div class="stat-value" id="best-score">0</div>
+            </div>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="stat">
+            <span class="stat-icon">🪙</span>
+            <div>
+              <div class="stat-label">Coins</div>
+              <div class="stat-value" id="coins">0</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="home-content">
+        <button class="btn btn--play" id="play-btn">
+          <span class="btn-sparkle">✦</span> Play <span class="btn-sparkle">✦</span>
+        </button>
+        <div class="actions-row">
+          <button class="btn btn--sage" id="upgrades-btn">⬆ Upgrades</button>
+          <button class="btn btn--cream" id="how-to-play-btn">❓ How to Play</button>
+        </div>
+        <button class="reset-link" id="reset-btn">⟲ Reset Progress</button>
+      </div>
+    </section>
+
+    <section id="upgrades-screen" class="hidden">
+      <div class="upgrades-header">
+        <button class="btn btn--round btn--ghost" id="upgrades-back-btn" aria-label="Back">←</button>
+        <h1>Upgrades</h1>
+        <div class="upgrades-coins">🪙 <span id="upgrades-coins">0</span></div>
+      </div>
+
+      <div class="upgrade-list">
+        <div class="upgrade-row">
+          <div class="upgrade-info">
+            <div class="upgrade-title">⏱ Start Time</div>
+            <div class="upgrade-value" id="upgrade-time-value">180s</div>
+          </div>
+          <button class="btn btn--primary upgrade-buy" id="upgrade-time-btn">
+            Buy<br /><span id="upgrade-time-cost">5 coins</span>
+          </button>
+        </div>
+
+        <div class="upgrade-row">
+          <div class="upgrade-info">
+            <div class="upgrade-title">🔍 Card Difficulty</div>
+            <div class="upgrade-value" id="upgrade-symbol-value">8 symbols (Hard)</div>
+          </div>
+          <button class="btn btn--primary upgrade-buy" id="upgrade-symbol-btn">
+            Buy<br /><span id="upgrade-symbol-cost">150 coins</span>
+          </button>
+        </div>
+
+        <div class="upgrade-row">
+          <div class="upgrade-info">
+            <div class="upgrade-title">⚡ Speed Bonus</div>
+            <div class="upgrade-value" id="upgrade-fastest-bonus-value">Factor ×10</div>
+          </div>
+          <button class="btn btn--primary upgrade-buy" id="upgrade-fastest-bonus-btn">
+            Buy<br /><span id="upgrade-fastest-bonus-cost">50 coins</span>
+          </button>
+        </div>
+
+        <div class="upgrade-row">
+          <div class="upgrade-info">
+            <div class="upgrade-title">🐢 Consistency Bonus</div>
+            <div class="upgrade-value" id="upgrade-slowest-bonus-value">Factor ×100</div>
+          </div>
+          <button class="btn btn--primary upgrade-buy" id="upgrade-slowest-bonus-btn">
+            Buy<br /><span id="upgrade-slowest-bonus-cost">10 coins</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section id="timetrial-screen" class="hidden">
+      <div class="hud">
+        <button class="btn btn--round hud-quit-btn" id="quit-btn" aria-label="Quit">✕</button>
+        <div class="player" id="tt-score">Score: 0</div>
+        <div class="round timer" id="tt-timer">3:00</div>
+      </div>
+
+      <div class="play-area">
+        <p class="label">Card A</p>
+        <div class="card" id="tt-card-a"></div>
+
+        <p class="label">Tap the match!</p>
+        <div class="card" id="tt-card-b"></div>
+      </div>
+    </section>
+
+    <section id="results-screen" class="hidden">
+      <div class="results-card">
+        <h2 id="result-title">Time's Up!</h2>
+        <div class="score-big" id="result-score">0</div>
+        <p id="result-coins" class="result-coins"></p>
+        <p id="result-best" class="hidden">🏆 New best score!</p>
+        <p id="result-banner"></p>
+        <div class="result-stats hidden" id="result-stats">
+          <div class="result-stat">
+            <div class="result-stat-label">⚡ Fastest</div>
+            <div class="result-stat-value" id="result-fastest">—</div>
+            <div class="result-stat-bonus" id="result-fastest-bonus"></div>
+          </div>
+          <div class="result-stat-divider"></div>
+          <div class="result-stat">
+            <div class="result-stat-label">🐢 Slowest</div>
+            <div class="result-stat-value" id="result-slowest">—</div>
+            <div class="result-stat-bonus" id="result-slowest-bonus"></div>
+          </div>
+        </div>
+        <div class="results-actions">
+          <button class="btn btn--outline" id="home-btn">Home</button>
+          <button class="btn btn--primary" id="replay-btn">↺ Play Again</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="tutorial-overlay" class="hidden">
+      <h1 style="font-size: 20px; margin: 0;">How to Play</h1>
+      <p>Every round shows two cards. They always share exactly <strong>one</strong> symbol.</p>
+      <p>Find it, then tap that symbol on the bottom card.</p>
+      <p>Tap the wrong one and you'll lose <strong>20 seconds</strong> — the real match stays hidden, so no peeking. Just try again.</p>
+      <p>Solve as many as you can before time runs out — if you clear the deck, a new one shuffles in and you keep going! Every match earns a coin.</p>
+      <p>Spend coins on <strong>Upgrades</strong>: more starting time, or easier cards with fewer symbols.</p>
+      <button class="btn btn--primary" id="tutorial-done-btn" style="margin-top: 10px; width: 100%;">Got it</button>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
