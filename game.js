@@ -511,8 +511,11 @@ function renderCard(container, symbolIds, options) {
 // pool." Rendered through the same renderCard()/layoutCard() the real game
 // uses (renderCard checks TUTORIAL_SHAPES before falling back to a product
 // photo), so the practice cards scatter, size, and rotate exactly like a
-// real 8-symbol "Hard" round — 15 distinct shapes needed (8+8 minus the 1
-// shared) to make that possible.
+// real round. Deliberately using the 4-symbols/card ("Very Easy") tier
+// rather than the default 8 ("Hard") — same authentic rendering, but
+// calmer and less visually cluttered for someone seeing this for the
+// first time. More shapes than any one round needs are defined below so
+// future rounds have room to vary without reusing the same set.
 const TUTORIAL_SHAPES = {
   circle: { label: "Circle", svg: '<circle cx="50" cy="50" r="38" fill="#4fc3c0" stroke="#1f6e6c" stroke-width="6"/>' },
   square: { label: "Square", svg: '<rect x="16" y="16" width="68" height="68" rx="12" fill="#ff8a65" stroke="#b1410e" stroke-width="6"/>' },
@@ -532,13 +535,13 @@ const TUTORIAL_SHAPES = {
 };
 
 const TUTORIAL_ROUND_1 = {
-  cardA: ["circle", "square", "star", "diamond", "hexagon", "pentagon", "crescent", "bolt"],
-  cardB: ["triangle", "heart", "plus", "arrow", "cloud", "drop", "ring", "star"],
+  cardA: ["circle", "square", "diamond", "star"],
+  cardB: ["triangle", "heart", "hexagon", "star"],
   sharedId: "star",
 };
 const TUTORIAL_ROUND_2 = {
-  cardA: ["heart", "circle", "triangle", "diamond", "pentagon", "cloud", "drop", "bolt"],
-  cardB: ["square", "star", "hexagon", "crescent", "plus", "arrow", "ring", "bolt"],
+  cardA: ["heart", "pentagon", "cloud", "bolt"],
+  cardB: ["crescent", "plus", "arrow", "bolt"],
   sharedId: "bolt",
 };
 
