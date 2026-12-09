@@ -212,7 +212,7 @@ const DEFAULT_SAVE = {
   upgradesTutorialSeen: false,
 };
 
-const BASE_TIME_SECONDS = 180; // 3 minutes
+const BASE_TIME_SECONDS = 60; // 1 minute
 
 // Symbols-per-card tiers. The projective-plane deck math only produces a
 // valid "every two cards share exactly one symbol" deck when order =
