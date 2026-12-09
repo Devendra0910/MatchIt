@@ -464,13 +464,18 @@ function renderCard(container, symbolIds, options) {
     el.style.transform = `translate(-50%, -50%) rotate(${slot.rotateDeg}deg)`;
     el.style.zIndex = String(Math.round(slot.scale * 100));
 
-    const img = document.createElement("img");
-    img.src = `products/${slot.id}.png`;
-    img.alt = labelFor(slot.id);
-    img.draggable = false;
-    img.style.width = "92%";
-    img.style.height = "92%";
-    el.appendChild(img);
+    const shape = TUTORIAL_SHAPES[slot.id];
+    if (shape) {
+      el.innerHTML = `<svg viewBox="0 0 100 100" aria-label="${shape.label}" style="width:92%;height:92%;">${shape.svg}</svg>`;
+    } else {
+      const img = document.createElement("img");
+      img.src = `products/${slot.id}.png`;
+      img.alt = labelFor(slot.id);
+      img.draggable = false;
+      img.style.width = "92%";
+      img.style.height = "92%";
+      el.appendChild(img);
+    }
 
     if (interactive) {
       el.addEventListener("click", () => onTap(slot.id));
@@ -484,53 +489,44 @@ function renderCard(container, symbolIds, options) {
 
 // Plain geometric shapes instead of real product icons — a practice round
 // using real groceries/animals could read as "part of the real symbol
-// pool." Fixed, non-random layout (unlike the real game's scattered cards)
-// so the coach ring can always point at the same spot — the shared symbol
-// is always the 3rd item in each list, landing at TUTORIAL_SLOTS[2].
-const TUTORIAL_SLOTS = [
-  { leftPct: 50, topPct: 26, scale: 1 },
-  { leftPct: 26, topPct: 68, scale: 1 },
-  { leftPct: 74, topPct: 68, scale: 1 },
-];
-
+// pool." Rendered through the same renderCard()/layoutCard() the real game
+// uses (renderCard checks TUTORIAL_SHAPES before falling back to a product
+// photo), so the practice cards scatter, size, and rotate exactly like a
+// real 8-symbol "Hard" round — 15 distinct shapes needed (8+8 minus the 1
+// shared) to make that possible.
 const TUTORIAL_SHAPES = {
   circle: { label: "Circle", svg: '<circle cx="50" cy="50" r="38" fill="#4fc3c0" stroke="#1f6e6c" stroke-width="6"/>' },
   square: { label: "Square", svg: '<rect x="16" y="16" width="68" height="68" rx="12" fill="#ff8a65" stroke="#b1410e" stroke-width="6"/>' },
   triangle: { label: "Triangle", svg: '<polygon points="50,14 86,82 14,82" fill="#ffd54f" stroke="#b8860b" stroke-width="6" stroke-linejoin="round"/>' },
   star: { label: "Star", svg: '<path d="M50,10 61,38 92,38 67,57 77,88 50,69 23,88 33,57 8,38 39,38Z" fill="#ba68c8" stroke="#6a1b7a" stroke-width="5" stroke-linejoin="round"/>' },
   heart: { label: "Heart", svg: '<path d="M50,85 C20,60 8,40 20,24 C30,10 48,14 50,32 C52,14 70,10 80,24 C92,40 80,60 50,85Z" fill="#f06292" stroke="#ad1457" stroke-width="5" stroke-linejoin="round"/>' },
+  diamond: { label: "Diamond", svg: '<polygon points="50,8 92,50 50,92 8,50" fill="#5c7cfa" stroke="#2a3eb1" stroke-width="6" stroke-linejoin="round"/>' },
+  hexagon: { label: "Hexagon", svg: '<polygon points="50,6 90,28 90,72 50,94 10,72 10,28" fill="#51cf66" stroke="#2b8a3e" stroke-width="6" stroke-linejoin="round"/>' },
+  pentagon: { label: "Pentagon", svg: '<polygon points="50,6 94,38 77,90 23,90 6,38" fill="#c08552" stroke="#7a4a24" stroke-width="6" stroke-linejoin="round"/>' },
+  crescent: { label: "Crescent", svg: '<path d="M50,8 C72,8 90,26 90,50 C90,74 72,92 50,92 C64,80 72,66 72,50 C72,34 64,20 50,8 Z" fill="#7c6fe0" stroke="#4a3f9e" stroke-width="5" stroke-linejoin="round"/>' },
+  bolt: { label: "Bolt", svg: '<path d="M58,6 L24,56 H46 L40,94 L80,42 H54 Z" fill="#fa5252" stroke="#9e1a1a" stroke-width="5" stroke-linejoin="round"/>' },
+  plus: { label: "Plus", svg: '<polygon points="40,10 60,10 60,40 90,40 90,60 60,60 60,90 40,90 40,60 10,60 10,40 40,40" fill="#15aabf" stroke="#0b6478" stroke-width="5" stroke-linejoin="round"/>' },
+  arrow: { label: "Arrow", svg: '<polygon points="10,40 55,40 55,15 92,50 55,85 55,60 10,60" fill="#e64980" stroke="#8a1f4d" stroke-width="5" stroke-linejoin="round"/>' },
+  cloud: { label: "Cloud", svg: '<path d="M25,65 a18,18 0 1,1 6,-35 a22,22 0 0,1 42,-2 a16,16 0 1,1 4,37 Z" fill="#a5d8ff" stroke="#1864ab" stroke-width="5" stroke-linejoin="round"/>' },
+  drop: { label: "Drop", svg: '<path d="M50,8 C72,36 82,54 82,68 a32,32 0 1,1 -64,0 C18,54 28,36 50,8 Z" fill="#0ca678" stroke="#055a44" stroke-width="5" stroke-linejoin="round"/>' },
+  ring: { label: "Ring", svg: '<circle cx="50" cy="50" r="40" fill="#f2b93a" stroke="#a9791a" stroke-width="6"/><circle cx="50" cy="50" r="17" fill="#ffffff"/>' },
 };
 
-const TUTORIAL_ROUND_1 = { cardA: ["circle", "square", "star"], cardB: ["triangle", "heart", "star"], sharedId: "star" };
-const TUTORIAL_ROUND_2 = { cardA: ["heart", "circle", "triangle"], cardB: ["square", "star", "triangle"], sharedId: "triangle" };
+const TUTORIAL_ROUND_1 = {
+  cardA: ["circle", "square", "star", "diamond", "hexagon", "pentagon", "crescent", "bolt"],
+  cardB: ["triangle", "heart", "plus", "arrow", "cloud", "drop", "ring", "star"],
+  sharedId: "star",
+};
+const TUTORIAL_ROUND_2 = {
+  cardA: ["heart", "circle", "triangle", "diamond", "pentagon", "cloud", "drop", "bolt"],
+  cardB: ["square", "star", "hexagon", "crescent", "plus", "arrow", "ring", "bolt"],
+  sharedId: "bolt",
+};
 
-function renderTutorialCard(container, ids, options) {
-  const { interactive, highlightId, highlightKind, onTap } = options;
-  container.innerHTML = "";
-  ids.forEach((id, i) => {
-    const slot = TUTORIAL_SLOTS[i];
-    const el = document.createElement(interactive ? "button" : "div");
-    el.className = "symbol";
-    if (id === highlightId && highlightKind) el.classList.add(`symbol--${highlightKind}`);
-    const diameterPct = ICON_HALF_PCT * slot.scale * 2;
-    el.style.left = `${slot.leftPct}%`;
-    el.style.top = `${slot.topPct}%`;
-    el.style.width = `${diameterPct}%`;
-    el.style.height = `${diameterPct}%`;
-    el.style.transform = "translate(-50%, -50%)";
-    el.style.zIndex = "10";
-
-    const shape = TUTORIAL_SHAPES[id];
-    el.innerHTML = `<svg viewBox="0 0 100 100" aria-label="${shape.label}" style="width:92%;height:92%;">${shape.svg}</svg>`;
-
-    if (interactive) el.addEventListener("click", () => onTap(id));
-    container.appendChild(el);
-  });
-}
-
-function showCoachRing() {
+function showCoachRing(cardIds, targetId) {
   removeCoachRing();
-  const slot = TUTORIAL_SLOTS[2];
+  const slot = layoutCard(cardIds).find((s) => s.id === targetId);
+  if (!slot) return;
   const ring = document.createElement("div");
   ring.className = "coach-ring";
   const diameterPct = ICON_HALF_PCT * slot.scale * 2 * 1.35;
@@ -568,8 +564,8 @@ function startInteractiveTutorial() {
   ttScoreEl.textContent = "Tutorial";
   ttTimerEl.textContent = "";
   ttTimerEl.classList.remove("timer--warn");
-  renderTutorialCard(ttCardAEl, TUTORIAL_ROUND_1.cardA, { interactive: false, highlightId: null, highlightKind: null });
-  renderTutorialCard(ttCardBEl, TUTORIAL_ROUND_1.cardB, { interactive: false, highlightId: null, highlightKind: null });
+  renderCard(ttCardAEl, TUTORIAL_ROUND_1.cardA, { interactive: false, highlightId: null, highlightKind: null });
+  renderCard(ttCardBEl, TUTORIAL_ROUND_1.cardB, { interactive: false, highlightId: null, highlightKind: null });
   showCoachStep();
 }
 
@@ -586,20 +582,20 @@ function showCoachStep() {
   if (tutorialPhase === "round1") {
     coachTextEl.textContent = "Find it, then tap it here on Card B.";
     coachNextBtn.classList.add("hidden");
-    renderTutorialCard(ttCardBEl, TUTORIAL_ROUND_1.cardB, {
+    renderCard(ttCardBEl, TUTORIAL_ROUND_1.cardB, {
       interactive: true,
       highlightId: null,
       highlightKind: null,
       onTap: handleRound1Tap,
     });
-    showCoachRing();
+    showCoachRing(TUTORIAL_ROUND_1.cardB, TUTORIAL_ROUND_1.sharedId);
     return;
   }
 
   if (tutorialPhase === "round2") {
     coachTextEl.textContent = "Now try this one — this time, tap a WRONG symbol on purpose so you can see what happens.";
     coachNextBtn.classList.add("hidden");
-    renderTutorialCard(ttCardBEl, TUTORIAL_ROUND_2.cardB, {
+    renderCard(ttCardBEl, TUTORIAL_ROUND_2.cardB, {
       interactive: true,
       highlightId: null,
       highlightKind: null,
@@ -616,35 +612,35 @@ function showCoachStep() {
 function handleRound1Tap(id) {
   if (id === TUTORIAL_ROUND_1.sharedId) {
     removeCoachRing();
-    renderTutorialCard(ttCardAEl, TUTORIAL_ROUND_1.cardA, { interactive: false, highlightId: id, highlightKind: "correct" });
-    renderTutorialCard(ttCardBEl, TUTORIAL_ROUND_1.cardB, { interactive: false, highlightId: id, highlightKind: "correct" });
+    renderCard(ttCardAEl, TUTORIAL_ROUND_1.cardA, { interactive: false, highlightId: id, highlightKind: "correct" });
+    renderCard(ttCardBEl, TUTORIAL_ROUND_1.cardB, { interactive: false, highlightId: id, highlightKind: "correct" });
     ttScoreEl.textContent = "Score: 1";
     coachTextEl.textContent = "Nice! Matches like that earn a coin and load the next round instantly.";
 
     window.setTimeout(() => {
       ttScoreEl.textContent = "Tutorial";
       tutorialPhase = "round2";
-      renderTutorialCard(ttCardAEl, TUTORIAL_ROUND_2.cardA, { interactive: false, highlightId: null, highlightKind: null });
+      renderCard(ttCardAEl, TUTORIAL_ROUND_2.cardA, { interactive: false, highlightId: null, highlightKind: null });
       showCoachStep();
     }, 1000);
     return;
   }
 
   coachTextEl.textContent = "Not quite — look for the one that's on both cards.";
-  renderTutorialCard(ttCardBEl, TUTORIAL_ROUND_1.cardB, {
+  renderCard(ttCardBEl, TUTORIAL_ROUND_1.cardB, {
     interactive: true,
     highlightId: id,
     highlightKind: "missed",
     onTap: handleRound1Tap,
   });
-  showCoachRing();
+  showCoachRing(TUTORIAL_ROUND_1.cardB, TUTORIAL_ROUND_1.sharedId);
 }
 
 function handleRound2Tap(id) {
   if (id === TUTORIAL_ROUND_2.sharedId) {
     removeCoachRing();
-    renderTutorialCard(ttCardAEl, TUTORIAL_ROUND_2.cardA, { interactive: false, highlightId: id, highlightKind: "correct" });
-    renderTutorialCard(ttCardBEl, TUTORIAL_ROUND_2.cardB, { interactive: false, highlightId: id, highlightKind: "correct" });
+    renderCard(ttCardAEl, TUTORIAL_ROUND_2.cardA, { interactive: false, highlightId: id, highlightKind: "correct" });
+    renderCard(ttCardBEl, TUTORIAL_ROUND_2.cardB, { interactive: false, highlightId: id, highlightKind: "correct" });
     tutorialPhase = "ready";
     coachTextEl.textContent = tutorialRound2DemoShown
       ? "Perfect! Ready to start your real run?"
@@ -653,7 +649,7 @@ function handleRound2Tap(id) {
     return;
   }
 
-  renderTutorialCard(ttCardBEl, TUTORIAL_ROUND_2.cardB, {
+  renderCard(ttCardBEl, TUTORIAL_ROUND_2.cardB, {
     interactive: true,
     highlightId: id,
     highlightKind: "missed",
@@ -671,12 +667,12 @@ function handleRound2Tap(id) {
       window.setTimeout(() => {
         ttTimerEl.textContent = "";
         ttTimerEl.classList.remove("timer--warn");
-        showCoachRing();
+        showCoachRing(TUTORIAL_ROUND_2.cardB, TUTORIAL_ROUND_2.sharedId);
       }, 1200);
     }, 500);
   } else {
     coachTextEl.textContent = "Not quite — try again.";
-    showCoachRing();
+    showCoachRing(TUTORIAL_ROUND_2.cardB, TUTORIAL_ROUND_2.sharedId);
   }
 }
 
