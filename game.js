@@ -376,6 +376,25 @@ const quitBtn = document.getElementById("quit-btn");
 const coachOverlay = document.getElementById("coach-overlay");
 const coachTextEl = document.getElementById("coach-text");
 const coachNextBtn = document.getElementById("coach-next-btn");
+const playAreaEl = document.querySelector(".play-area");
+const upgradeListEl = document.querySelector(".upgrade-list");
+
+// The coach overlay is an absolutely-positioned bar, so without this it
+// just floats on top of whatever's underneath — with full 8-symbol cards
+// that meant the bottom of Card B (and the bottom upgrade rows) could sit
+// right behind it. Reserve real space for it instead of overlapping.
+function openCoachOverlay() {
+  coachOverlay.classList.remove("hidden");
+  const reservedPx = `${coachOverlay.offsetHeight + 16}px`;
+  playAreaEl.style.paddingBottom = reservedPx;
+  upgradeListEl.style.paddingBottom = reservedPx;
+}
+
+function closeCoachOverlay() {
+  coachOverlay.classList.add("hidden");
+  playAreaEl.style.paddingBottom = "";
+  upgradeListEl.style.paddingBottom = "";
+}
 
 const resultTitleEl = document.getElementById("result-title");
 const resultScoreEl = document.getElementById("result-score");
@@ -570,7 +589,7 @@ function startInteractiveTutorial() {
 }
 
 function showCoachStep() {
-  coachOverlay.classList.remove("hidden");
+  openCoachOverlay();
 
   if (tutorialPhase === "intro") {
     coachTextEl.textContent = COACH_INTRO_STEPS[tutorialStep];
@@ -681,7 +700,7 @@ function finishTutorial() {
   const save = loadSave();
   save.tutorialSeen = true;
   persistSave(save);
-  coachOverlay.classList.add("hidden");
+  closeCoachOverlay();
   removeCoachRing();
   startTimeTrial();
 }
@@ -705,7 +724,7 @@ function startUpgradesTour() {
 }
 
 function showUpgradesTourStep() {
-  coachOverlay.classList.remove("hidden");
+  openCoachOverlay();
   coachNextBtn.classList.remove("hidden");
 
   if (upgradesTourStep < UPGRADES_TOUR_STEPS.length) {
@@ -744,7 +763,7 @@ function finishUpgradesTour() {
   const save = loadSave();
   save.upgradesTutorialSeen = true;
   persistSave(save);
-  coachOverlay.classList.add("hidden");
+  closeCoachOverlay();
   removeUpgradeHighlight();
 }
 
@@ -988,7 +1007,7 @@ replayBtn.addEventListener("click", startTimeTrial);
 quitBtn.addEventListener("click", () => {
   if (inTutorial) {
     inTutorial = false;
-    coachOverlay.classList.add("hidden");
+    closeCoachOverlay();
     removeCoachRing();
     const save = loadSave();
     save.tutorialSeen = true;
