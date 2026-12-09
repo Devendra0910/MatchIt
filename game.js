@@ -209,6 +209,7 @@ const DEFAULT_SAVE = {
   fastestBonusLevel: 0,
   slowestBonusLevel: 0,
   tutorialSeen: false,
+  upgradesTutorialSeen: false,
 };
 
 const BASE_TIME_SECONDS = 180; // 3 minutes
@@ -481,17 +482,27 @@ function renderCard(container, symbolIds, options) {
 
 // ---------- Interactive tutorial (first-time players only) ----------
 
-// Fixed, non-random layout (unlike the real game's scattered cards) so the
-// coach ring can always point at the same spot — the shared symbol is
-// always the 3rd item in each list, landing at TUTORIAL_SLOTS[2].
+// Plain geometric shapes instead of real product icons — a practice round
+// using real groceries/animals could read as "part of the real symbol
+// pool." Fixed, non-random layout (unlike the real game's scattered cards)
+// so the coach ring can always point at the same spot — the shared symbol
+// is always the 3rd item in each list, landing at TUTORIAL_SLOTS[2].
 const TUTORIAL_SLOTS = [
   { leftPct: 50, topPct: 26, scale: 1 },
   { leftPct: 26, topPct: 68, scale: 1 },
   { leftPct: 74, topPct: 68, scale: 1 },
 ];
-const TUTORIAL_CARD_A = ["milk", "apple", "lion"];
-const TUTORIAL_CARD_B = ["tea", "frog", "lion"];
-const TUTORIAL_SHARED_ID = "lion";
+
+const TUTORIAL_SHAPES = {
+  circle: { label: "Circle", svg: '<circle cx="50" cy="50" r="38" fill="#4fc3c0" stroke="#1f6e6c" stroke-width="6"/>' },
+  square: { label: "Square", svg: '<rect x="16" y="16" width="68" height="68" rx="12" fill="#ff8a65" stroke="#b1410e" stroke-width="6"/>' },
+  triangle: { label: "Triangle", svg: '<polygon points="50,14 86,82 14,82" fill="#ffd54f" stroke="#b8860b" stroke-width="6" stroke-linejoin="round"/>' },
+  star: { label: "Star", svg: '<path d="M50,10 61,38 92,38 67,57 77,88 50,69 23,88 33,57 8,38 39,38Z" fill="#ba68c8" stroke="#6a1b7a" stroke-width="5" stroke-linejoin="round"/>' },
+  heart: { label: "Heart", svg: '<path d="M50,85 C20,60 8,40 20,24 C30,10 48,14 50,32 C52,14 70,10 80,24 C92,40 80,60 50,85Z" fill="#f06292" stroke="#ad1457" stroke-width="5" stroke-linejoin="round"/>' },
+};
+
+const TUTORIAL_ROUND_1 = { cardA: ["circle", "square", "star"], cardB: ["triangle", "heart", "star"], sharedId: "star" };
+const TUTORIAL_ROUND_2 = { cardA: ["heart", "circle", "triangle"], cardB: ["square", "star", "triangle"], sharedId: "triangle" };
 
 function renderTutorialCard(container, ids, options) {
   const { interactive, highlightId, highlightKind, onTap } = options;
@@ -509,13 +520,8 @@ function renderTutorialCard(container, ids, options) {
     el.style.transform = "translate(-50%, -50%)";
     el.style.zIndex = "10";
 
-    const img = document.createElement("img");
-    img.src = `products/${id}.png`;
-    img.alt = labelFor(id);
-    img.draggable = false;
-    img.style.width = "92%";
-    img.style.height = "92%";
-    el.appendChild(img);
+    const shape = TUTORIAL_SHAPES[id];
+    el.innerHTML = `<svg viewBox="0 0 100 100" aria-label="${shape.label}" style="width:92%;height:92%;">${shape.svg}</svg>`;
 
     if (interactive) el.addEventListener("click", () => onTap(id));
     container.appendChild(el);
@@ -545,62 +551,133 @@ const COACH_INTRO_STEPS = [
   "They always share exactly one matching symbol — the same icon appears on both cards.",
 ];
 
+// Tutorial phase machine: "intro" (text steps) -> "round1" (guided, ring on)
+// -> "round2" (practice, deliberately bait a wrong tap to demo the penalty)
+// -> "ready" (final confirmation before the real run starts).
+let tutorialPhase = "intro";
 let tutorialStep = 0;
+let tutorialRound2DemoShown = false;
 let inTutorial = false;
 
 function startInteractiveTutorial() {
   inTutorial = true;
+  tutorialPhase = "intro";
   tutorialStep = 0;
+  tutorialRound2DemoShown = false;
   showScreen(timeTrialScreen);
   ttScoreEl.textContent = "Tutorial";
   ttTimerEl.textContent = "";
   ttTimerEl.classList.remove("timer--warn");
-  renderTutorialCard(ttCardAEl, TUTORIAL_CARD_A, { interactive: false, highlightId: null, highlightKind: null });
-  renderTutorialCard(ttCardBEl, TUTORIAL_CARD_B, { interactive: false, highlightId: null, highlightKind: null });
+  renderTutorialCard(ttCardAEl, TUTORIAL_ROUND_1.cardA, { interactive: false, highlightId: null, highlightKind: null });
+  renderTutorialCard(ttCardBEl, TUTORIAL_ROUND_1.cardB, { interactive: false, highlightId: null, highlightKind: null });
   showCoachStep();
 }
 
 function showCoachStep() {
   coachOverlay.classList.remove("hidden");
 
-  if (tutorialStep < COACH_INTRO_STEPS.length) {
+  if (tutorialPhase === "intro") {
     coachTextEl.textContent = COACH_INTRO_STEPS[tutorialStep];
     coachNextBtn.textContent = "Next";
     coachNextBtn.classList.remove("hidden");
     return;
   }
 
-  coachTextEl.textContent = "Find it, then tap it here on Card B.";
-  coachNextBtn.classList.add("hidden");
-  renderTutorialCard(ttCardBEl, TUTORIAL_CARD_B, {
-    interactive: true,
-    highlightId: null,
-    highlightKind: null,
-    onTap: handleTutorialTap,
-  });
-  showCoachRing();
+  if (tutorialPhase === "round1") {
+    coachTextEl.textContent = "Find it, then tap it here on Card B.";
+    coachNextBtn.classList.add("hidden");
+    renderTutorialCard(ttCardBEl, TUTORIAL_ROUND_1.cardB, {
+      interactive: true,
+      highlightId: null,
+      highlightKind: null,
+      onTap: handleRound1Tap,
+    });
+    showCoachRing();
+    return;
+  }
+
+  if (tutorialPhase === "round2") {
+    coachTextEl.textContent = "Now try this one — this time, tap a WRONG symbol on purpose so you can see what happens.";
+    coachNextBtn.classList.add("hidden");
+    renderTutorialCard(ttCardBEl, TUTORIAL_ROUND_2.cardB, {
+      interactive: true,
+      highlightId: null,
+      highlightKind: null,
+      onTap: handleRound2Tap,
+    });
+    return;
+  }
+
+  coachTextEl.textContent = "Perfect! Ready to start your real run?";
+  coachNextBtn.textContent = "Start Playing!";
+  coachNextBtn.classList.remove("hidden");
 }
 
-function handleTutorialTap(id) {
-  if (id === TUTORIAL_SHARED_ID) {
+function handleRound1Tap(id) {
+  if (id === TUTORIAL_ROUND_1.sharedId) {
     removeCoachRing();
-    renderTutorialCard(ttCardAEl, TUTORIAL_CARD_A, { interactive: false, highlightId: TUTORIAL_SHARED_ID, highlightKind: "correct" });
-    renderTutorialCard(ttCardBEl, TUTORIAL_CARD_B, { interactive: false, highlightId: TUTORIAL_SHARED_ID, highlightKind: "correct" });
-    coachTextEl.textContent = "Nice! One thing: a wrong tap costs 20 seconds in the real game, so look carefully.";
-    coachNextBtn.textContent = "Start Playing!";
-    coachNextBtn.classList.remove("hidden");
-    tutorialStep = COACH_INTRO_STEPS.length + 1;
+    renderTutorialCard(ttCardAEl, TUTORIAL_ROUND_1.cardA, { interactive: false, highlightId: id, highlightKind: "correct" });
+    renderTutorialCard(ttCardBEl, TUTORIAL_ROUND_1.cardB, { interactive: false, highlightId: id, highlightKind: "correct" });
+    ttScoreEl.textContent = "Score: 1";
+    coachTextEl.textContent = "Nice! Matches like that earn a coin and load the next round instantly.";
+
+    window.setTimeout(() => {
+      ttScoreEl.textContent = "Tutorial";
+      tutorialPhase = "round2";
+      renderTutorialCard(ttCardAEl, TUTORIAL_ROUND_2.cardA, { interactive: false, highlightId: null, highlightKind: null });
+      showCoachStep();
+    }, 1000);
     return;
   }
 
   coachTextEl.textContent = "Not quite — look for the one that's on both cards.";
-  renderTutorialCard(ttCardBEl, TUTORIAL_CARD_B, {
+  renderTutorialCard(ttCardBEl, TUTORIAL_ROUND_1.cardB, {
     interactive: true,
     highlightId: id,
     highlightKind: "missed",
-    onTap: handleTutorialTap,
+    onTap: handleRound1Tap,
   });
   showCoachRing();
+}
+
+function handleRound2Tap(id) {
+  if (id === TUTORIAL_ROUND_2.sharedId) {
+    removeCoachRing();
+    renderTutorialCard(ttCardAEl, TUTORIAL_ROUND_2.cardA, { interactive: false, highlightId: id, highlightKind: "correct" });
+    renderTutorialCard(ttCardBEl, TUTORIAL_ROUND_2.cardB, { interactive: false, highlightId: id, highlightKind: "correct" });
+    tutorialPhase = "ready";
+    coachTextEl.textContent = tutorialRound2DemoShown
+      ? "Perfect! Ready to start your real run?"
+      : "Nice, you found it already! (Just know: wrong taps cost 20 seconds in the real game.)";
+    showCoachStep();
+    return;
+  }
+
+  renderTutorialCard(ttCardBEl, TUTORIAL_ROUND_2.cardB, {
+    interactive: true,
+    highlightId: id,
+    highlightKind: "missed",
+    onTap: handleRound2Tap,
+  });
+
+  if (!tutorialRound2DemoShown) {
+    tutorialRound2DemoShown = true;
+    ttTimerEl.textContent = "0:20";
+    coachTextEl.textContent = "That's the penalty — watch the clock.";
+    window.setTimeout(() => {
+      ttTimerEl.textContent = "0:00";
+      ttTimerEl.classList.add("timer--warn");
+      coachTextEl.textContent = "−20 seconds! The real match stays hidden too, so look before you tap.";
+      window.setTimeout(() => {
+        ttTimerEl.textContent = "";
+        ttTimerEl.classList.remove("timer--warn");
+        showCoachRing();
+      }, 1200);
+    }, 500);
+  } else {
+    coachTextEl.textContent = "Not quite — try again.";
+    showCoachRing();
+  }
 }
 
 function finishTutorial() {
@@ -611,6 +688,68 @@ function finishTutorial() {
   coachOverlay.classList.add("hidden");
   removeCoachRing();
   startTimeTrial();
+}
+
+// ---------- Upgrades guided tour (first-time players only) ----------
+
+const UPGRADES_TOUR_STEPS = [
+  { el: () => upgradeTimeBtn.closest(".upgrade-row"), text: "⏱ Start Time — spend coins to add extra starting seconds to every run." },
+  { el: () => upgradeSymbolBtn.closest(".upgrade-row"), text: "🔍 Card Difficulty — fewer symbols per card makes matches easier (and faster) to find." },
+  { el: () => upgradeFastestBonusBtn.closest(".upgrade-row"), text: "⚡ Speed Bonus — the faster your best round each run, the more bonus coins you earn." },
+  { el: () => upgradeSlowestBonusBtn.closest(".upgrade-row"), text: "🐢 Consistency Bonus — keeping your worst round quick earns bonus coins too." },
+];
+
+let upgradesTourStep = 0;
+let inUpgradesTour = false;
+
+function startUpgradesTour() {
+  inUpgradesTour = true;
+  upgradesTourStep = 0;
+  showUpgradesTourStep();
+}
+
+function showUpgradesTourStep() {
+  coachOverlay.classList.remove("hidden");
+  coachNextBtn.classList.remove("hidden");
+
+  if (upgradesTourStep < UPGRADES_TOUR_STEPS.length) {
+    const step = UPGRADES_TOUR_STEPS[upgradesTourStep];
+    highlightUpgradeRow(step.el());
+    coachTextEl.textContent = step.text;
+    coachNextBtn.textContent = "Next";
+    return;
+  }
+
+  removeUpgradeHighlight();
+  coachTextEl.textContent = "That's every upgrade — spend your coins wisely!";
+  coachNextBtn.textContent = "Got it!";
+}
+
+function highlightUpgradeRow(rowEl) {
+  removeUpgradeHighlight();
+  const rowRect = rowEl.getBoundingClientRect();
+  const parentRect = upgradesScreen.getBoundingClientRect();
+  const box = document.createElement("div");
+  box.className = "coach-box-highlight";
+  box.style.left = `${rowRect.left - parentRect.left - 4}px`;
+  box.style.top = `${rowRect.top - parentRect.top - 4}px`;
+  box.style.width = `${rowRect.width + 8}px`;
+  box.style.height = `${rowRect.height + 8}px`;
+  upgradesScreen.appendChild(box);
+}
+
+function removeUpgradeHighlight() {
+  const existing = upgradesScreen.querySelector(".coach-box-highlight");
+  if (existing) existing.remove();
+}
+
+function finishUpgradesTour() {
+  inUpgradesTour = false;
+  const save = loadSave();
+  save.upgradesTutorialSeen = true;
+  persistSave(save);
+  coachOverlay.classList.add("hidden");
+  removeUpgradeHighlight();
 }
 
 // ---------- Time Trial (how many can you solve before time runs out?) ----------
@@ -796,18 +935,38 @@ playBtn.addEventListener("click", () => {
   }
 });
 coachNextBtn.addEventListener("click", () => {
-  if (tutorialStep > COACH_INTRO_STEPS.length) {
-    finishTutorial();
+  if (inUpgradesTour) {
+    if (upgradesTourStep >= UPGRADES_TOUR_STEPS.length) {
+      finishUpgradesTour();
+      return;
+    }
+    upgradesTourStep += 1;
+    showUpgradesTourStep();
     return;
   }
-  tutorialStep += 1;
-  showCoachStep();
+
+  if (inTutorial) {
+    if (tutorialPhase === "ready") {
+      finishTutorial();
+      return;
+    }
+    if (tutorialPhase === "intro") {
+      tutorialStep += 1;
+      if (tutorialStep >= COACH_INTRO_STEPS.length) {
+        tutorialPhase = "round1";
+        tutorialStep = 0;
+      }
+      showCoachStep();
+    }
+  }
 });
 upgradesBtn.addEventListener("click", () => {
   refreshUpgrades();
   showScreen(upgradesScreen);
+  if (!loadSave().upgradesTutorialSeen) startUpgradesTour();
 });
 upgradesBackBtn.addEventListener("click", () => {
+  if (inUpgradesTour) finishUpgradesTour();
   refreshHome();
   showScreen(homeScreen);
 });

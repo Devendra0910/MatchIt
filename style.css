@@ -324,6 +324,7 @@ button {
 /* ---------- Upgrades ---------- */
 
 #upgrades-screen {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -508,6 +509,21 @@ button {
   50% { transform: translate(-50%, -50%) scale(1.12); opacity: 0.7; }
 }
 
+.coach-box-highlight {
+  position: absolute;
+  border: 3px solid var(--gold);
+  border-radius: 20px;
+  box-shadow: 0 0 0 4px rgba(242, 185, 58, 0.35);
+  pointer-events: none;
+  z-index: 70;
+  animation: coach-box-pulse 1s ease-in-out infinite;
+}
+
+@keyframes coach-box-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
 .label {
   margin: 0;
   color: rgba(255, 255, 255, 0.85);
@@ -541,7 +557,8 @@ button {
   transform-origin: center;
 }
 
-.symbol img {
+.symbol img,
+.symbol svg {
   object-fit: contain;
   pointer-events: none;
   filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.3));
@@ -551,7 +568,8 @@ button.symbol {
   cursor: pointer;
 }
 
-button.symbol:active img {
+button.symbol:active img,
+button.symbol:active svg {
   filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.3)) brightness(0.85);
 }
 
