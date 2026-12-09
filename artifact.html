@@ -398,6 +398,7 @@ button {
 /* ---------- Time Trial ---------- */
 
 #timetrial-screen {
+  position: relative;
   display: flex;
   flex-direction: column;
   background: #000000;
@@ -461,6 +462,53 @@ button {
   gap: 4px;
   padding: 4px 16px 10px;
   overflow-y: auto;
+}
+
+#coach-overlay {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  background: rgba(20, 20, 20, 0.97);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  z-index: 60;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+
+#coach-text {
+  margin: 0;
+  color: white;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+#coach-overlay .btn {
+  padding: 10px 24px;
+  font-size: 14px;
+}
+
+.coach-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 3px solid var(--gold);
+  box-shadow: 0 0 0 4px rgba(242, 185, 58, 0.35);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  animation: coach-ring-pulse 1s ease-in-out infinite;
+  z-index: 55;
+}
+
+@keyframes coach-ring-pulse {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  50% { transform: translate(-50%, -50%) scale(1.12); opacity: 0.7; }
 }
 
 .label {
@@ -776,6 +824,11 @@ button.symbol:active img {
 
         <p class="label">Tap the match!</p>
         <div class="card" id="tt-card-b"></div>
+      </div>
+
+      <div id="coach-overlay" class="hidden">
+        <p id="coach-text"></p>
+        <button class="btn btn--primary" id="coach-next-btn">Next</button>
       </div>
     </section>
 

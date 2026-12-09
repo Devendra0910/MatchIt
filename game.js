@@ -208,6 +208,7 @@ const DEFAULT_SAVE = {
   symbolTierLevel: 0,
   fastestBonusLevel: 0,
   slowestBonusLevel: 0,
+  tutorialSeen: false,
 };
 
 const BASE_TIME_SECONDS = 180; // 3 minutes
@@ -371,6 +372,9 @@ const ttScoreEl = document.getElementById("tt-score");
 const ttCardAEl = document.getElementById("tt-card-a");
 const ttCardBEl = document.getElementById("tt-card-b");
 const quitBtn = document.getElementById("quit-btn");
+const coachOverlay = document.getElementById("coach-overlay");
+const coachTextEl = document.getElementById("coach-text");
+const coachNextBtn = document.getElementById("coach-next-btn");
 
 const resultTitleEl = document.getElementById("result-title");
 const resultScoreEl = document.getElementById("result-score");
@@ -473,6 +477,140 @@ function renderCard(container, symbolIds, options) {
 
     container.appendChild(el);
   }
+}
+
+// ---------- Interactive tutorial (first-time players only) ----------
+
+// Fixed, non-random layout (unlike the real game's scattered cards) so the
+// coach ring can always point at the same spot — the shared symbol is
+// always the 3rd item in each list, landing at TUTORIAL_SLOTS[2].
+const TUTORIAL_SLOTS = [
+  { leftPct: 50, topPct: 26, scale: 1 },
+  { leftPct: 26, topPct: 68, scale: 1 },
+  { leftPct: 74, topPct: 68, scale: 1 },
+];
+const TUTORIAL_CARD_A = ["milk", "apple", "lion"];
+const TUTORIAL_CARD_B = ["tea", "frog", "lion"];
+const TUTORIAL_SHARED_ID = "lion";
+
+function renderTutorialCard(container, ids, options) {
+  const { interactive, highlightId, highlightKind, onTap } = options;
+  container.innerHTML = "";
+  ids.forEach((id, i) => {
+    const slot = TUTORIAL_SLOTS[i];
+    const el = document.createElement(interactive ? "button" : "div");
+    el.className = "symbol";
+    if (id === highlightId && highlightKind) el.classList.add(`symbol--${highlightKind}`);
+    const diameterPct = ICON_HALF_PCT * slot.scale * 2;
+    el.style.left = `${slot.leftPct}%`;
+    el.style.top = `${slot.topPct}%`;
+    el.style.width = `${diameterPct}%`;
+    el.style.height = `${diameterPct}%`;
+    el.style.transform = "translate(-50%, -50%)";
+    el.style.zIndex = "10";
+
+    const img = document.createElement("img");
+    img.src = `products/${id}.png`;
+    img.alt = labelFor(id);
+    img.draggable = false;
+    img.style.width = "92%";
+    img.style.height = "92%";
+    el.appendChild(img);
+
+    if (interactive) el.addEventListener("click", () => onTap(id));
+    container.appendChild(el);
+  });
+}
+
+function showCoachRing() {
+  removeCoachRing();
+  const slot = TUTORIAL_SLOTS[2];
+  const ring = document.createElement("div");
+  ring.className = "coach-ring";
+  const diameterPct = ICON_HALF_PCT * slot.scale * 2 * 1.35;
+  ring.style.left = `${slot.leftPct}%`;
+  ring.style.top = `${slot.topPct}%`;
+  ring.style.width = `${diameterPct}%`;
+  ring.style.height = `${diameterPct}%`;
+  ttCardBEl.appendChild(ring);
+}
+
+function removeCoachRing() {
+  const existing = ttCardBEl.querySelector(".coach-ring");
+  if (existing) existing.remove();
+}
+
+const COACH_INTRO_STEPS = [
+  "Every round shows two cards like these.",
+  "They always share exactly one matching symbol — the same icon appears on both cards.",
+];
+
+let tutorialStep = 0;
+let inTutorial = false;
+
+function startInteractiveTutorial() {
+  inTutorial = true;
+  tutorialStep = 0;
+  showScreen(timeTrialScreen);
+  ttScoreEl.textContent = "Tutorial";
+  ttTimerEl.textContent = "";
+  ttTimerEl.classList.remove("timer--warn");
+  renderTutorialCard(ttCardAEl, TUTORIAL_CARD_A, { interactive: false, highlightId: null, highlightKind: null });
+  renderTutorialCard(ttCardBEl, TUTORIAL_CARD_B, { interactive: false, highlightId: null, highlightKind: null });
+  showCoachStep();
+}
+
+function showCoachStep() {
+  coachOverlay.classList.remove("hidden");
+
+  if (tutorialStep < COACH_INTRO_STEPS.length) {
+    coachTextEl.textContent = COACH_INTRO_STEPS[tutorialStep];
+    coachNextBtn.textContent = "Next";
+    coachNextBtn.classList.remove("hidden");
+    return;
+  }
+
+  coachTextEl.textContent = "Find it, then tap it here on Card B.";
+  coachNextBtn.classList.add("hidden");
+  renderTutorialCard(ttCardBEl, TUTORIAL_CARD_B, {
+    interactive: true,
+    highlightId: null,
+    highlightKind: null,
+    onTap: handleTutorialTap,
+  });
+  showCoachRing();
+}
+
+function handleTutorialTap(id) {
+  if (id === TUTORIAL_SHARED_ID) {
+    removeCoachRing();
+    renderTutorialCard(ttCardAEl, TUTORIAL_CARD_A, { interactive: false, highlightId: TUTORIAL_SHARED_ID, highlightKind: "correct" });
+    renderTutorialCard(ttCardBEl, TUTORIAL_CARD_B, { interactive: false, highlightId: TUTORIAL_SHARED_ID, highlightKind: "correct" });
+    coachTextEl.textContent = "Nice! One thing: a wrong tap costs 20 seconds in the real game, so look carefully.";
+    coachNextBtn.textContent = "Start Playing!";
+    coachNextBtn.classList.remove("hidden");
+    tutorialStep = COACH_INTRO_STEPS.length + 1;
+    return;
+  }
+
+  coachTextEl.textContent = "Not quite — look for the one that's on both cards.";
+  renderTutorialCard(ttCardBEl, TUTORIAL_CARD_B, {
+    interactive: true,
+    highlightId: id,
+    highlightKind: "missed",
+    onTap: handleTutorialTap,
+  });
+  showCoachRing();
+}
+
+function finishTutorial() {
+  inTutorial = false;
+  const save = loadSave();
+  save.tutorialSeen = true;
+  persistSave(save);
+  coachOverlay.classList.add("hidden");
+  removeCoachRing();
+  startTimeTrial();
 }
 
 // ---------- Time Trial (how many can you solve before time runs out?) ----------
@@ -650,7 +788,21 @@ function startTimeTrial() {
   beginTimeTrialRound();
 }
 
-playBtn.addEventListener("click", startTimeTrial);
+playBtn.addEventListener("click", () => {
+  if (loadSave().tutorialSeen) {
+    startTimeTrial();
+  } else {
+    startInteractiveTutorial();
+  }
+});
+coachNextBtn.addEventListener("click", () => {
+  if (tutorialStep > COACH_INTRO_STEPS.length) {
+    finishTutorial();
+    return;
+  }
+  tutorialStep += 1;
+  showCoachStep();
+});
 upgradesBtn.addEventListener("click", () => {
   refreshUpgrades();
   showScreen(upgradesScreen);
@@ -678,7 +830,20 @@ resetBtn.addEventListener("click", () => {
 });
 tutorialDoneBtn.addEventListener("click", () => tutorialOverlay.classList.add("hidden"));
 replayBtn.addEventListener("click", startTimeTrial);
-quitBtn.addEventListener("click", quitTimeTrial);
+quitBtn.addEventListener("click", () => {
+  if (inTutorial) {
+    inTutorial = false;
+    coachOverlay.classList.add("hidden");
+    removeCoachRing();
+    const save = loadSave();
+    save.tutorialSeen = true;
+    persistSave(save);
+    refreshHome();
+    showScreen(homeScreen);
+    return;
+  }
+  quitTimeTrial();
+});
 homeBtn.addEventListener("click", () => {
   refreshHome();
   showScreen(homeScreen);
